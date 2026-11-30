@@ -161,6 +161,13 @@ hochsetzen (`ulimit -n`), sonst limitiert der Client vor dem Server.
 |---|---|
 | `tcpstate.py` | raw/scapy — beliebiger TCP-Zustand, root + iptables nötig |
 | `tcpstate_async.py` | asyncio/OS-Sockets — natürliche Zustände, skaliert, kein root |
+| `tcpstate_common.py` | gemeinsame Bausteine beider Werkzeuge (HTTP-Request-Builder, geteilte CLI-Argumente, `--count`-Check) |
+
+Beide Werkzeuge teilen sich den HTTP-Request-Aufbau und einen Block identischer
+CLI-Argumente (`host`, `--port`, `--count`, `--hold`, `--method`, `--path`,
+`--ramp`, `--recv-timeout`). Das liegt in `tcpstate_common.py` und wird von
+beiden importiert; werkzeugspezifisch bleibt nur `-s/--state` (je eigene
+Zustandsliste) samt den jeweiligen Zusatz-Flags.
 
 ## 8. Offene Punkte / mögliche nächste Schritte
 

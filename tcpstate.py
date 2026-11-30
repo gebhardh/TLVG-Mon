@@ -36,6 +36,8 @@ import sys
 import threading
 import time
 
+from tcpstate_common import add_shared_args, http_request, require_positive_count
+
 try:
     from scapy.all import IP, TCP, Raw, send, sniff, conf
 except ImportError:
@@ -108,9 +110,7 @@ class Session:
         self._send(ACK)
 
     def send_http(self, host, method, path, connection):
-        req = (f"{method} {path} HTTP/1.1\r\n"
-               f"Host: {host}\r\nUser-Agent: tcpstate\r\n"
-               f"Connection: {connection}\r\n\r\n").encode()
+        req = http_request(host, method, path, connection)
         self._send(PSH | ACK, req)
         self.seq += len(req)
 
@@ -224,31 +224,19 @@ def main():
         epilog="Zustände:\n  " + "\n  ".join(
             f"{s:<12} {'(Server muss schließen)' if s in PASSIVE_STATES else ''}"
             for s in STATES))
-    p.add_argument("host", help="Zielhost (Name oder IP)")
-    p.add_argument("-p", "--port", type=int, default=80, help="Zielport (Default 80)")
+    add_shared_args(p)
     p.add_argument("-s", "--state", required=True, choices=STATES,
                    help="Zielzustand, in dem geparkt wird")
-    p.add_argument("-n", "--count", type=int, default=1,
-                   help="Anzahl paralleler Verbindungen (Default 1)")
-    p.add_argument("-t", "--hold", type=int, default=300,
-                   help="Haltezeit in Sekunden, 0 = unendlich (Default 300)")
     p.add_argument("--http", action="store_true",
                    help="in ESTABLISHED zusätzlich einen HTTP-Request senden")
-    p.add_argument("--method", default="GET", help="HTTP-Methode (Default GET)")
-    p.add_argument("--path", default="/", help="HTTP-Pfad (Default /)")
     p.add_argument("--sport-base", type=int,
                    help="Basis-Quellport (sonst zufällig); genutzt werden "
                         "base .. base+count-1")
-    p.add_argument("--ramp", type=float, default=0.0,
-                   help="Verzögerung in s zwischen dem Start der Verbindungen")
-    p.add_argument("--recv-timeout", type=float, default=5.0,
-                   help="Timeout beim Warten auf Server-Pakete (s)")
     p.add_argument("--setup-firewall", action="store_true",
                    help="iptables-Regel gegen Kernel-RST für den Portbereich setzen")
     args = p.parse_args()
 
-    if args.count < 1:
-        sys.exit("--count muss >= 1 sein")
+    require_positive_count(args.count)
     if os.geteuid() != 0:
         print("[!] Warnung: ohne root schlagen raw sockets vermutlich fehl.",
               file=sys.stderr)

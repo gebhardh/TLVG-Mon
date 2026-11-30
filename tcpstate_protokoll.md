@@ -118,3 +118,4 @@ Mitschrift aller Turns mit Zeitstempeln.
 | `tcpstate_async.py` | 10-12 | asyncio/OS-Sockets — natürliche Zustände, skaliert, kein root |
 | `tcpstate_zusammenfassung.md` | 10-12 | thematische Zusammenfassung |
 | `tcpstate_protokoll.md` | 10-12 | diese chronologische Mitschrift |
+| `tcpstate_common.py` | 11-30 | gemeinsame Bausteine (Refactoring): HTTP-Request-Builder, geteilte CLI-Argumente, `--count`-Check |

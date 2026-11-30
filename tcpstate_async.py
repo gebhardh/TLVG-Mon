@@ -26,8 +26,9 @@ Kein root nötig (normale Sockets).
 import argparse
 import asyncio
 import socket
-import sys
 import time
+
+from tcpstate_common import add_shared_args, http_request, require_positive_count
 
 STATES = ["ESTABLISHED", "CLOSE_WAIT", "FIN_WAIT"]
 
@@ -37,17 +38,6 @@ class Stats:
         self.active = 0
         self.reached = 0
         self.failed = 0
-
-
-def http_request(host, method, path, connection, partial=False):
-    if partial:
-        # Unvollständiger Header (kein abschließendes CRLFCRLF): die Verbindung
-        # bleibt in der Request-Read-Phase. Testet nginx client_header_timeout.
-        return (f"{method} {path} HTTP/1.1\r\n"
-                f"Host: {host}\r\nUser-Agent: tcpstate\r\nX-Pad: ").encode()
-    return (f"{method} {path} HTTP/1.1\r\n"
-            f"Host: {host}\r\nUser-Agent: tcpstate\r\n"
-            f"Connection: {connection}\r\n\r\n").encode()
 
 
 def set_keepalive(sock, idle=30, interval=10, count=5):
@@ -182,33 +172,22 @@ def main():
                     "natürlichen TCP-Zustand offen.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="Zustände: " + ", ".join(STATES))
-    p.add_argument("host", help="Zielhost (Name oder IP)")
-    p.add_argument("-p", "--port", type=int, default=80, help="Zielport (Default 80)")
+    add_shared_args(p)
     p.add_argument("-s", "--state", required=True, choices=STATES,
                    help="Zielzustand, in dem gehalten wird")
-    p.add_argument("-n", "--count", type=int, default=1,
-                   help="Anzahl paralleler Verbindungen (Default 1)")
-    p.add_argument("-t", "--hold", type=int, default=300,
-                   help="Haltezeit in Sekunden, 0 = unendlich (Default 300)")
     p.add_argument("--http", action="store_true",
                    help="ESTABLISHED: vollständigen keep-alive-Request senden")
     p.add_argument("--partial", action="store_true",
                    help="ESTABLISHED: unvollständigen Header senden "
                         "(testet client_header_timeout)")
-    p.add_argument("--method", default="GET", help="HTTP-Methode (Default GET)")
-    p.add_argument("--path", default="/", help="HTTP-Pfad (Default /)")
     p.add_argument("--keepalive", action="store_true",
                    help="SO_KEEPALIVE auf den Client-Sockets aktivieren")
-    p.add_argument("--ramp", type=float, default=0.0,
-                   help="Verzögerung in s zwischen Verbindungsstarts")
     p.add_argument("--connect-timeout", type=float, default=5.0)
-    p.add_argument("--recv-timeout", type=float, default=5.0)
     p.add_argument("--stats-interval", type=float, default=5.0,
                    help="Statusausgabe-Intervall in s")
     args = p.parse_args()
 
-    if args.count < 1:
-        sys.exit("--count muss >= 1 sein")
+    require_positive_count(args.count)
 
     try:
         asyncio.run(amain(args))
